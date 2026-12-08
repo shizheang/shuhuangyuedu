@@ -24,7 +24,7 @@
   <h2>选填</h2>
   <table>
     <tr><th>字段</th><th>说明</th></tr>
-    <tr><td><code>rulePubDate</code></td><td>时间。能解析成日期就用于排序,不能就原样显示。</td></tr>
+    <tr><td><code>rulePubDate</code></td><td>时间。能解析成日期就用于排序,不能就原样显示。<strong>留空就是列表不显示时间那一行</strong> —— 教程源自己就是这么做的,免得把「03」这种步骤号显示成日期。</td></tr>
     <tr><td><code>ruleImage</code></td><td>列表缩略图。相对地址会按 <code>sourceUrl</code> 补全。</td></tr>
     <tr><td><code>ruleDescription</code></td><td>列表页上的摘要。有它就不用打开文章也能看个大概。</td></tr>
     <tr><td><code>ruleContent</code></td><td>正文规则。<strong>不填 = 点开时打开原网页</strong>;填了就在软件内解析。</td></tr>

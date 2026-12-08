@@ -46,7 +46,16 @@
   <p>和搜索一样:先切出"每一章",<code>chapterName</code> / <code>chapterUrl</code> 在单章里取。章节地址为空的那一条会被丢掉,所以分卷标题那种没有链接的行可以靠这个自然跳过 —— 除非你要把它们标成<strong>卷</strong>。</p>
 
   <h3>卷:<code>isVolume</code></h3>
-  <p>返回非空/真值时,这一条被当成<strong>卷名</strong>而不是章节(阅读页的目录会折叠成两层)。常写成 <code>class.volume-title@text</code> 或一段返回 <code>true</code> 的 JS。</p>
+  <p><code>isVolume</code> 是一条<strong>判定规则</strong>,不是取值规则:结果非空且不是 <code>false</code>/<code>no</code>/<code>not</code>/<code>0</code>,这一行就被当成<strong>卷名</strong>;卷名不进阅读计数,阅读页的目录会把下面的章节折叠到它里面(两层)。</p>
+  <p>常写的两种口径:</p>
+  <pre><code>"isVolume": "class.volume-title@text"          // 卷行有独立 class,取到文字即真
+"isVolume": "@js:/^第[0-9一二三四五六七八九十百]+[卷部]/.test(result)"</code></pre>
+  <p><strong>判据要窄</strong> —— 这是最容易写坏的一处:</p>
+  <ul>
+    <li>别用「第.+卷」这种宽正则当判据:正文里的句子(<code>第四十一卷是1921年的《论粮食税》:…</code>)也会命中,整行被抽出来当卷名,章节边界跟着错位。宁可用页面上<strong>卷名专用的 class / 标签位置</strong>;</li>
+    <li>卷行通常<strong>没有链接</strong>。默认规则下"章节地址为空"会被丢掉 —— 要让卷行活下来,它得能被 <code>chapterList</code> 切到、且 <code>isVolume</code> 判真;判真之后软件会给它一个占位地址;</li>
+    <li>卷名是给人看的:保留「第一卷 风起云涌」这种原样文字,不要自己加「卷」前缀。</li>
+  </ul>
 
   <h3>目录是倒着排的</h3>
   <p>整条列表规则前面加 <code>-</code>:<code>-id.list@tag.dd</code>。这是最常见的一处修正 —— 有些站的目录从最新往回排。</p>

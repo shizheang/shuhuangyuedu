@@ -20,9 +20,9 @@
   <pre><code>"nextContentUrl": "class.next-page@href"</code></pre>
 
   <h2>正文里的图片</h2>
-  <p>图片地址默认按正文页地址绝对化。<strong>需要带请求头</strong>(防盗链的站)时,在正文规则里把图片包成带选项的写法:</p>
-  <pre><code>@js:result.replace(/&lt;img[^&gt;]*src="([^"]+)"[^&gt;]*&gt;/g,
-  (_, src) =&gt; '&lt;img src="' + src + ',{' + JSON.stringify({ headers: { Referer: baseUrl } }) + '}"&gt;')</code></pre>
+  <p>图片地址默认按正文页地址绝对化;懒加载属性(<code>data-src</code> / <code>data-original</code> 等)与 <code>srcset</code> 由软件自动选用和改写,<strong>取图时也会带上正文页的 Referer</strong> —— 普通的防盗链不用你在源里做任何事。</p>
+  <p>只有当站点还校验<strong>别的头</strong>(自定义 UA、Cookie、签名)时,才要在源的 <code>header</code> 或图片地址的选项里补:</p>
+  <pre><code>"header": "{\"Referer\":\"https://example.com/\",\"User-Agent\":\"...\"}"</code></pre>
   <p><code>imageStyle</code> 可以给所有图片统一加上样式;图片本身是加密/扰乱的(<code>imageDecode</code>)属于进阶,先确认不是请求头的问题再说。</p>
 
   <h2>净化:正文里混了站点自己的水印</h2>

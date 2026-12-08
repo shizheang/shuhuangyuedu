@@ -32,13 +32,13 @@
   {
     "step": 6,
     "title": "06 详情与目录",
-    "summary": "详情页字段、预处理 init,以及目录的卷、反序与下一页",
+    "summary": "详情页字段、预处理 init,以及目录的卷(isVolume)判定、反序与下一页",
     "url": "06-detail-toc.html"
   },
   {
     "step": 7,
     "title": "07 正文",
-    "summary": "正文规则怎么写才不漏段;图片要带请求头时怎么给",
+    "summary": "正文规则怎么写才不漏段;正文图片怎么取样、防盗链还要不要自己处理",
     "url": "07-content.html"
   },
   {
