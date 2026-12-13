@@ -8,15 +8,15 @@
 
   <h2>复制即用的提示词</h2>
   <p>把下面这段连同本文一起给模型,再补上目标站地址与页面结构:</p>
-  <pre><code>你是书荒书屋(Android/桌面)的书源作者。严格按 docs/SOURCE-AUTHORING-AI.md 的
-「输出契约」写源。目标站点:&lt;域名,例如 https://www.example.com&gt;。
+  <pre><code>你是书荒阅读(Android/桌面)的书源作者。严格按随附的《书源编写规范》的
+「输出契约」写源。目标站点:&lt;目标站域名,例如 https://www.example.com&gt;。
 
 要求:
 1. 只输出一个 JSON 值(一个源 = 对象;多个源 = 数组),不要任何解释、不要 markdown 围栏。
-2. 五个规则段 ruleSearch / ruleBookInfo / ruleToc / ruleContent 必写;
+2. 四个规则段 ruleSearch / ruleBookInfo / ruleToc / ruleContent 必写;
    有分类页就再写 exploreUrl + ruleExplore。
 3. 每条规则都写成字符串;段本身是对象。
-4. 交付前逐条过一遍 §11 自检清单,把没把握的字段在回答里单独列出来(用一句话说明缺什么)。</code></pre>
+4. 交付前逐条过一遍「自检清单」,把没把握的字段在回答里单独列出来(用一句话说明缺什么)。</code></pre>
   <p>模型最常犯的三类错,提前说清:</p>
   <ol>
     <li><strong>把规则段写成 JSON 字符串</strong>(<code>"ruleSearch": "{...}"</code>)—— 引擎认对象,不认字符串;</li>
