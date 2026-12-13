@@ -8,7 +8,7 @@
   <p class="lead">把下面这段连同本文其余章节(02–06)一起交给模型,再补目标站地址与页面结构。先记住模型最常犯的三类错。</p>
 
   <h2>复制即用的提示词</h2>
-  <p>把下面这段连同本文一起给模型,再补上目标站地址与页面结构:</p>
+  <p>把下面这段连同本文、再加上目标站的<strong>页面片段</strong>一起给模型:</p><ul><li>搜索页:一条结果的完整 HTML(列表元素那一段);</li><li>详情页:书名/作者/简介/封面/目录链接所在的那几段;</li><li>目录页:一条章节的 HTML,以及「下一页」按钮;</li><li>正文页:正文容器那一段。</li></ul><p><strong>不给片段,模型只能猜选择器</strong> —— 结构写得再对也跑不通。片段够小(nav/head/脚本可以删掉),但每条规则要落到的那一层必须原样保留。</p>
   <pre><code>你是书荒阅读(Android/桌面)的书源作者。严格按本规范的
 「输出契约」写源。目标站点:&lt;目标站域名,例如 https://www.example.com&gt;。
 
@@ -17,7 +17,9 @@
 2. 四个规则段 ruleSearch / ruleBookInfo / ruleToc / ruleContent 必写;
    有分类页就再写 exploreUrl + ruleExplore。
 3. 每条规则都写成字符串;段本身是对象。
-4. 交付前逐条过一遍「自检清单」,把没把握的字段在回答里单独列出来(用一句话说明缺什么)。</code></pre>
+4. 选择器只能来自我给的页面片段;某一段我没给,就在输出里用空字符串占位,
+   并在 JSON 之后的「待补」里单独列出需要我补的片段(不要编造)。
+5. 交付前逐条过一遍「自检清单」,把没把握的字段在回答里单独列出来(用一句话说明缺什么)。</code></pre>
   <p>模型最常犯的三类错,提前说清:</p>
   <ol>
     <li><strong>把规则段写成 JSON 字符串</strong>(<code>"ruleSearch": "{...}"</code>)—— 引擎认对象,不认字符串;</li>
@@ -160,7 +162,7 @@
   <table>
     <tr><th>写法</th><th>语义</th></tr>
     <tr><td><code>规则##正则##替换</code></td><td>全量替换</td></tr>
-    <tr><td><code>规则##正则#替换</code></td><td>只替换第一个匹配</td></tr>
+    <tr><td><code>规则##正则##替换##1</code></td><td>只替换第一个匹配(第 4 段非空即可,值不参与)</td></tr>
     <tr><td><code>规则##正则</code></td><td>删掉所有匹配(替换为空)</td></tr>
   </table>
   <p><code>$1</code>…<code>$12</code> 不是"正则捕获组":当上一步结果是<strong>列表</strong>时,<code>$n</code> 取列表的<strong>第 n 项</strong> (索引从 0 起),并把整条规则切成 Regex 模式。它只对列表结果有效,纯字符串上写 <code>$1</code> 会原样留在结果里。真正想用正则分组时,写成 <code>##(正则)##$1</code>(替换串里的 <code>$1</code> 才是分组)。</p>
@@ -303,7 +305,7 @@
   <p>语义:</p>
   <ul>
     <li>每跳按顺序执行,<strong>任何一跳失败即整条链中止</strong>(<code>callTime &lt; 0</code> / 非 2xx 都算失败),报错走调试面板的「前置请求(N 跳)」;</li>
-    <li>每跳自动落五个键:<code>preUrl{N}</code>(最终地址)、<code>preResHeader{N}</code>(请求头)、<code>preRepHeader{N}</code>(响应头)、<code>preBody{N}</code>,N 从 1 起;</li>
+    <li>每跳自动落四个键:<code>preUrl{N}</code>(最终地址)、<code>preResHeader{N}</code>(请求头)、<code>preRepHeader{N}</code>(响应头)、<code>preBody{N}</code>,N 从 1 起;</li>
     <li><code>preRepHeader{N}</code> 是<strong>对象 JSON</strong>:<code>@get{preRepHeader1.contentType}</code> 与<code>@get{preRepHeader1.content-type}</code> 两种写法都能读,多值头(<code>set-cookie</code>)按 <code>, </code> 拼成一串。<strong>只有普通 HTTP 抓取有</strong>;<code>,{"webView":true}</code> 那几条跳拿不到响应头,读出来是空串;</li>
     <li><code>put</code> 的落点<strong>只在这一趟操作内有效</strong>(搜索一趟 / 一本书一趟),不写源变量 ——要跨章节复用请显式写 <code>cache.put</code>;</li>
     <li><code>responseEncode</code> <strong>不生效</strong>(编码由引擎自动判定)。</li>
