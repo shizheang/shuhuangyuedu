@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>AI 写源:从提示词到自检</title></head>
+<body>
+<article class="doc"><usehtml>
+  <p class="lead">这份规范是写给模型的摘要;人读的完整教程在「书源教程」十页与「订阅源教程」三页 —— 机制、可运行示例与踩坑以那两份为准:<a href="https://cdn.jsdelivr.net/gh/shizheang/shuhuangyuedu@main/booksource/01-basic.html">书源教程</a>、<a href="https://cdn.jsdelivr.net/gh/shizheang/shuhuangyuedu@main/rsssource/01-flow.html">订阅源教程</a>。</p>
+<h1>01 怎么用:提示词</h1>
+  <p class="lead">把下面这段连同本文其余章节(02–06)一起交给模型,再补目标站地址与页面结构。先记住模型最常犯的三类错。</p>
+
+  <h2>复制即用的提示词</h2>
+  <p>把下面这段连同本文一起给模型,再补上目标站地址与页面结构:</p>
+  <pre><code>你是书荒阅读(Android/桌面)的书源作者。严格按本规范的
+「输出契约」写源。目标站点:&lt;目标站域名,例如 https://www.example.com&gt;。
+
+要求:
+1. 只输出一个 JSON 值(一个源 = 对象;多个源 = 数组),不要任何解释、不要 markdown 围栏。
+2. 四个规则段 ruleSearch / ruleBookInfo / ruleToc / ruleContent 必写;
+   有分类页就再写 exploreUrl + ruleExplore。
+3. 每条规则都写成字符串;段本身是对象。
+4. 交付前逐条过一遍「自检清单」,把没把握的字段在回答里单独列出来(用一句话说明缺什么)。</code></pre>
+  <p>模型最常犯的三类错,提前说清:</p>
+  <ol>
+    <li><strong>把规则段写成 JSON 字符串</strong>(<code>"ruleSearch": "{...}"</code>)—— 引擎认对象,不认字符串;</li>
+    <li><strong>把字段名记成别家的</strong>(<code>list</code> / <code>ruleUrl</code> / <code>chapterList</code> 与 <code>ruleToc</code> 的归属);</li>
+    <li><strong>编造站点的 HTML 结构</strong>——选择器必须来自真实页面;拿不到页面就明确说"需要页面片段",不要猜。</li>
+  </ol>
+  <hr>
+<h1>02 输出契约与最小骨架</h1>
+  <p class="lead">导入侧只校验主键非空 —— 写得进库不等于跑得通。先照骨架改选择器,再逐条过契约。</p>
+
+  <h2>输出契约(硬性)</h2>
+  <table>
+    <tr><th>#</th><th>要求</th></tr>
+    <tr><td>1</td><td>只输出<strong>一个 JSON 值</strong>:单源 = 对象;多源 = 对象数组。数组里不要塞 <code>null</code>。</td></tr>
+    <tr><td>2</td><td><code>bookSourceUrl</code>(唯一主键)与 <code>bookSourceName</code>(显示名)必填;其余字段可省。</td></tr>
+    <tr><td>3</td><td>五个规则段(<code>ruleSearch</code> / <code>ruleExplore</code> / <code>ruleBookInfo</code> / <code>ruleToc</code> / <code>ruleContent</code>)是<strong>对象</strong>,不是字符串。</td></tr>
+    <tr><td>4</td><td>段内每条规则是<strong>字符串</strong>;不要写成 <code>{"selector": "..."}</code> 这种对象。</td></tr>
+    <tr><td>5</td><td>JSON 里<strong>不能有注释、尾逗号、单引号</strong>;字符串内换行写 <code>\n</code>。</td></tr>
+    <tr><td>6</td><td>正则直接写本体,不要 <code>/…/</code> 包裹,也不要 <code>i</code> 之类标志。</td></tr>
+    <tr><td>7</td><td><code>header</code> 字段本身是<strong>字符串</strong>(内容是一段 JSON 文本),或 <code>@js:</code> / <code>&lt;js&gt;</code> 求值。</td></tr>
+    <tr><td>8</td><td>站内地址可写相对路径(引擎按响应地址绝对化);<strong>跨站</strong>地址必须写绝对。</td></tr>
+    <tr><td>9</td><td>示例域名用 <code>example.com</code>;交付物里必须换成目标站真实域名。</td></tr>
+    <tr><td>10</td><td>一个站点一个源;同站不同入口(API/镜像)分成两个源,不要塞进一个。</td></tr>
+  </table>
+  <p>导入侧只校验一件事:主键非空。所以<strong>写得进库不等于跑得通</strong> —— 能不能跑通看 §5 的链语义。</p>
+  <h2>最小可运行骨架</h2>
+  <p>下面这份是<strong>完整可导入</strong>的形态(HTML 站,规则型)。把它当模板改选择器:</p>
+  <pre><code>{
+  "bookSourceUrl": "https://www.example.com",
+  "bookSourceName": "示例书源",
+  "bookSourceGroup": "示例",
+  "bookSourceType": 0,
+  "bookUrlPattern": "https://www\\.example\\.com/book/\\d+\\.html",
+  "enabled": true,
+  "enabledExplore": true,
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14)\"}",
+  "searchUrl": "/search?q={{key}}&amp;page={{page}}",
+  "exploreUrl": "玄幻::/list/xuanhuan/{{page}}.html\n都市::/list/dushi/{{page}}.html",
+  "ruleSearch": {
+    "bookList": ".book-list li",
+    "name": "h3 a@text",
+    "author": ".author@text",
+    "bookUrl": "h3 a@href",
+    "coverUrl": "img@data-src||img@src",
+    "intro": ".intro@text",
+    "lastChapter": ".last@text"
+  },
+  "ruleExplore": {
+    "bookList": ".book-list li",
+    "name": "h3 a@text",
+    "author": ".author@text",
+    "bookUrl": "h3 a@href",
+    "coverUrl": "img@data-src||img@src"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": ".info .author@text##作者：",
+    "intro": "#intro@html",
+    "coverUrl": ".cover img@src",
+    "kind": ".info .kind@text",
+    "lastChapter": ".last-chapter a@text",
+    "tocUrl": ".read-btn@href"
+  },
+  "ruleToc": {
+    "chapterList": "#list dd a",
+    "chapterName": "text",
+    "chapterUrl": "href",
+    "nextTocUrl": "a.next@href"
+  },
+  "ruleContent": {
+    "content": "#content@html",
+    "nextContentUrl": "a.next@href"
+  }
+}</code></pre>
+  <p>这份骨架对应五条链:搜索用 <code>searchUrl</code> + <code>ruleSearch</code>,发现用 <code>exploreUrl</code> + <code>ruleExplore</code>, 详情用 <code>ruleBookInfo</code>,目录用 <code>ruleToc</code>,正文用 <code>ruleContent</code>。</p>
+  <hr>
+<h1>03 字段与规则语法</h1>
+  <p class="lead">顶层字段只写有把握的;规则语法必须掌握的就这几张表:模式前缀、取值链、组合子、正则、变量。</p>
+
+  <h2>顶层字段</h2>
+  <table>
+    <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+    <tr><td><code>bookSourceUrl</code></td><td>字符串</td><td><strong>唯一主键</strong>,必填。建议写站点首页;中文/任意串也接受(只当主键)。</td></tr>
+    <tr><td><code>bookSourceName</code></td><td>字符串</td><td>显示名,必填。重名不报错,但列表里分不清。</td></tr>
+    <tr><td><code>bookSourceGroup</code></td><td>字符串</td><td>分组名,可空。</td></tr>
+    <tr><td><code>bookSourceType</code></td><td>数字</td><td><code>0</code> 文本 / <code>1</code> 音频 / <code>2</code> 图片 / <code>3</code> 文件 / <code>4</code> 视频。<strong>决定阅读器怎么渲染正文</strong>。</td></tr>
+    <tr><td><code>bookUrlPattern</code></td><td>字符串</td><td>详情页地址的正则。用于「粘贴网址反查源」,也是列表 <code>bookUrl</code> 命中后的详情捷径。建议给。</td></tr>
+    <tr><td><code>enabled</code></td><td>布尔</td><td>是否启用,默认 <code>true</code>。</td></tr>
+    <tr><td><code>enabledExplore</code></td><td>布尔</td><td>是否在发现页出现,默认 <code>false</code>。有分类页就给 <code>true</code>。</td></tr>
+    <tr><td><code>header</code></td><td>字符串</td><td>公共请求头,JSON 文本或 <code>@js:</code>/<code>&lt;js&gt;</code>。UA 缺省由注入层补。</td></tr>
+    <tr><td><code>enabledCookieJar</code></td><td>布尔</td><td>需要登录态/会话 cookie 时给 <code>true</code>。</td></tr>
+    <tr><td><code>jsLib</code></td><td>字符串</td><td>共享 JS 库函数,每次规则 JS 求值前都会铺上。</td></tr>
+    <tr><td><code>loginUrl</code></td><td>字符串</td><td>登录地址或登录脚本。<strong>打开源时自动求值一次</strong>(本仓库扩展);其顶层声明会注入后续求值。</td></tr>
+    <tr><td><code>concurrentRate</code></td><td>字符串</td><td>限速,形如 <code>"1/1000"</code>(1 次 / 1000ms)。防封站时用。</td></tr>
+    <tr><td><code>searchUrl</code></td><td>字符串</td><td>搜索地址模板,见 §5.1。</td></tr>
+    <tr><td><code>exploreUrl</code></td><td>字符串</td><td>分类列表,三种写法见 §5.2。</td></tr>
+    <tr><td><code>ruleSearch</code></td><td>对象</td><td>搜索列表规则。</td></tr>
+    <tr><td><code>ruleExplore</code></td><td>对象</td><td>发现列表规则。</td></tr>
+    <tr><td><code>ruleBookInfo</code></td><td>对象</td><td>详情规则。</td></tr>
+    <tr><td><code>ruleToc</code></td><td>对象</td><td>目录规则。</td></tr>
+    <tr><td><code>ruleContent</code></td><td>对象</td><td>正文规则。</td></tr>
+  </table>
+  <p>其余字段(<code>loginUi</code> / <code>loginCheckJs</code> / <code>coverDecodeJs</code> / <code>variable</code> / <code>exploreScreen</code> 等) 是高级能力,字段全集以 <code>src/types/bookSource.ts</code> 的 <code>BookSourceRaw</code> 为准;没有把握就别写。</p>
+  <h2>规则语法(判据)</h2>
+  <p>这一节只列写源<strong>必须</strong>掌握的;逐条出处见 <code>DEV.md</code> §5。</p>
+  <h3>模式前缀</h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td>裸规则 <code>div.item@text</code></td><td>CSS 选择器 + <code>@</code> 取值链</td></tr>
+    <tr><td><code>@CSS:div.item@text</code></td><td>同上(显式声明,不改变语义)</td></tr>
+    <tr><td><code>@@div.item@text</code></td><td>剥掉 <code>@@</code>,其余按裸规则</td></tr>
+    <tr><td><code>@XPath://div[@id="x"]/text()</code></td><td>XPath</td></tr>
+    <tr><td><code>@Json:$.data.list</code></td><td>JsonPath</td></tr>
+    <tr><td><code>$.data.list</code> / <code>$[0].name</code></td><td>JsonPath(裸写)</td></tr>
+    <tr><td><code>/html/body/div</code></td><td>XPath(裸写,以 <code>/</code> 开头)</td></tr>
+    <tr><td><code>@js:…</code> / <code>&lt;js&gt;…&lt;/js&gt;</code></td><td>JS 求值。<strong><code>@js:</code> 贪婪到串尾</strong>,一条规则只能有一个</td></tr>
+    <tr><td><code>@webjs:…</code></td><td>后台 WebView 里执行(要执行站点自己的脚本时才用)</td></tr>
+  </table>
+  <p><strong>内容本身是 JSON 时</strong>(响应体以 <code>{</code>/<code>[</code> 开头),裸规则自动按 JsonPath 求值 —— 所以 API 源直接写 <code>$.name</code> 即可,不必加 <code>@Json:</code>。</p>
+  <h3><code>@</code> 取值链(CSS 模式)</h3>
+  <p><code>A@B@C</code> = 先按 <code>A</code> 选元素,再在元素上按 <code>B</code> 继续解析,最后一段是取值器:</p>
+  <table>
+    <tr><th>取值器</th><th>结果</th></tr>
+    <tr><td><code>text</code></td><td>文本(含子节点)</td></tr>
+    <tr><td><code>ownText</code></td><td>只取元素自己的文本</td></tr>
+    <tr><td><code>textNodes</code></td><td>所有文本节点拼接</td></tr>
+    <tr><td><code>html</code></td><td>内层 HTML</td></tr>
+    <tr><td><code>all</code></td><td>整个元素的 HTML</td></tr>
+    <tr><td>其它词</td><td>当<strong>属性名</strong>取,如 <code>href</code> / <code>src</code> / <code>data-src</code></td></tr>
+  </table>
+  <h3>组合子(只在 CSS / JsonPath / XPath 内部生效)</h3>
+  <table>
+    <tr><th>组合子</th><th>语义</th></tr>
+    <tr><td><code>||</code></td><td>依次取<strong>第一个非空</strong>结果(空串不算命中)</td></tr>
+    <tr><td><code>&amp;&amp;</code></td><td>全部结果<strong>按顺序拼接</strong></td></tr>
+    <tr><td><code>%%</code></td><td><strong>按列合并</strong>(zip),逐行交错</td></tr>
+  </table>
+  <p>一条规则里只能用其中<strong>一种</strong>(按最先出现的切分)。<code>@js:</code> 段里的 <code>||</code>/<code>&amp;&amp;</code> 是 JS 原生运算符, 不是组合子。</p>
+  <h3>正则:尾部 <code>##</code></h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td><code>规则##正则##替换</code></td><td>全量替换</td></tr>
+    <tr><td><code>规则##正则#替换</code></td><td>只替换第一个匹配</td></tr>
+    <tr><td><code>规则##正则</code></td><td>删掉所有匹配(替换为空)</td></tr>
+  </table>
+  <p><code>$1</code>…<code>$12</code> 不是"正则捕获组":当上一步结果是<strong>列表</strong>时,<code>$n</code> 取列表的<strong>第 n 项</strong> (索引从 0 起),并把整条规则切成 Regex 模式。它只对列表结果有效,纯字符串上写 <code>$1</code> 会原样留在结果里。真正想用正则分组时,写成 <code>##(正则)##$1</code>(替换串里的 <code>$1</code> 才是分组)。</p>
+  <h3>变量</h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td><code>@get:{key}</code> / <code>@get{key}</code></td><td>取变量。取值序:chapter → book → 本次操作的变量表 → 源变量</td></tr>
+    <tr><td><code>@get:{info.name}</code></td><td>取对象子字段(前置请求 <code>put</code> 的 JSON 对象也能这样取)</td></tr>
+    <tr><td><code>@put:{"k":"规则"}</code></td><td>把若干子规则的结果存进变量表,<strong>该段不参与选择器求值</strong></td></tr>
+    <tr><td><code>{{表达式}}</code></td><td>在 JS 作用域里求值后替换;<code>null</code> 变空串</td></tr>
+  </table>
+  <p><code>@put</code> + <code>@get</code> 最典型的用法是详情页:<code>init</code> 里把目录链接存成 <code>m</code>,再让 <code>tocUrl</code> 写 <code>@get:{m}</code>,就能绕开"目录链接不在详情页的某个固定属性上"。</p>
+  <h3>列表前缀</h3>
+  <p>只对<strong>列表规则</strong>有效(<code>bookList</code> / <code>chapterList</code> / <code>ruleRss</code> 的 <code>articleList</code> 一类):</p>
+  <table>
+    <tr><th>前缀</th><th>语义</th></tr>
+    <tr><td><code>-</code></td><td>倒序输出</td></tr>
+    <tr><td><code>+</code></td><td>仅剥掉,无其它语义</td></tr>
+  </table>
+  <h3>分页与占位</h3>
+  <table>
+    <tr><th>写法</th><th>位置</th><th>语义</th></tr>
+    <tr><td><code>{{page}}</code></td><td>URL 层</td><td>页码(从 1 起),字符串替换</td></tr>
+    <tr><td><code>{{key}}</code></td><td>URL 层</td><td>关键词,<strong>自动 URL 编码</strong></td></tr>
+    <tr><td><code>&lt;1,2,3&gt;</code></td><td>URL 层</td><td>页码轮换:第 n 页取第 n 项,越界取最后一项</td></tr>
+    <tr><td><code>,{…}</code></td><td>URL 末尾</td><td>UrlOption,见下</td></tr>
+  </table>
+  <p><code>{{key}}</code> 已经编码过,<strong>不要再套 <code>encodeURIComponent</code></strong>。</p>
+  <h3>URL 选项 <code>,{…}</code></h3>
+  <p>URL 后面紧跟 <code>,{"key":"value"}</code>(逗号 + 花括号)会被解析成请求选项:</p>
+  <table>
+    <tr><th>键</th><th>语义</th></tr>
+    <tr><td><code>method</code></td><td><code>POST</code> / <code>HEAD</code>,其余当 <code>GET</code></td></tr>
+    <tr><td><code>body</code></td><td>POST 请求体。表单原文写字符串;<code>{{key}}</code> 已在 URL 层替换过</td></tr>
+    <tr><td><code>headers</code></td><td>本请求额外的头(JSON 对象或 JSON 字符串)</td></tr>
+    <tr><td><code>charset</code></td><td>请求体编码,如 <code>gbk</code></td></tr>
+    <tr><td><code>webView</code></td><td><code>true</code> = 用后台 WebView 打开(过盾/要执行站点 JS 时)</td></tr>
+    <tr><td><code>webJs</code></td><td>WebView 打开前执行的 JS</td></tr>
+    <tr><td><code>bodyJs</code></td><td>拿到响应体后的二次 JS</td></tr>
+    <tr><td><code>js</code></td><td>URL 拼好后执行的 JS,返回值当最终地址</td></tr>
+    <tr><td><code>retry</code></td><td>重试次数</td></tr>
+    <tr><td><code>type</code></td><td>非空时不出网,返回字节 hex(图片/音频源用)</td></tr>
+  </table>
+  <p>示例(POST 搜索):</p>
+  <pre><code>/search.html,{"method":"POST","body":"keyword={{key}}&amp;page={{page}}","headers":{"Referer":"https://www.example.com/"}}</code></pre>
+  <hr>
+<h1>04 五条链</h1>
+  <p class="lead">搜索、发现、详情、目录、正文 —— 每条链先给字段,再给判据(最容易写错的那一条)。</p>
+
+  <h2>五条链</h2>
+  <h3>搜索 <code>searchUrl</code> + <code>ruleSearch</code></h3>
+  <p><code>searchUrl</code> 是地址模板;<code>ruleSearch</code> 描述"列表怎么切、每个字段怎么取"。</p>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>bookList</code></td><td>列表元素选择器。<code>-</code> 前缀 = 倒序</td></tr>
+    <tr><td><code>name</code> / <code>author</code> / <code>kind</code> / <code>intro</code> / <code>lastChapter</code> / <code>updateTime</code> / <code>wordCount</code></td><td>逐项字段</td></tr>
+    <tr><td><code>coverUrl</code></td><td>封面;非空时按响应地址绝对化</td></tr>
+    <tr><td><code>bookUrl</code></td><td>详情页地址;命中 <code>bookUrlPattern</code> 时直接拿来当详情页</td></tr>
+    <tr><td><code>checkKeyWord</code></td><td><strong>只给「书源自检」当搜索词用</strong>,不是过滤规则。填一个保证搜得到的词</td></tr>
+    <tr><td><code>preRequests</code></td><td>见 §6</td></tr>
+  </table>
+  <p>判据:</p>
+  <ul>
+    <li>列表规则取不到元素时,引擎<strong>把整页当单本书</strong>兜底(所以 <code>bookList</code> 写错常常表现为"搜出来一条,但信息全空");</li>
+    <li>搜索结果会按 书名/作者/分类 合并去重并做精度过滤,名字写空会被丢;</li>
+    <li>相对 <code>bookUrl</code> 会按响应地址绝对化。</li>
+  </ul>
+  <h3>发现 <code>exploreUrl</code> + <code>ruleExplore</code></h3>
+  <p><code>exploreUrl</code> 三种写法:</p>
+  <ol>
+    <li><strong>行式</strong>:<code>名称::地址</code> 一行一个,<code>{{page}}</code> 是页码;没有 <code>::</code> 时整行当地址、名字自动编号;</li>
+    <li><strong>JSON 数组</strong>:<code>[{"title":"玄幻","url":"/list/{{page}}.html","style":{…}}]</code>(<code>style</code> 是分类按钮的布局属性,可省);</li>
+    <li><strong><code>@js:</code> 整段</strong>:动态生成分类。结果会被缓存 15 天,不要在 JS 里写随机数。</li>
+  </ol>
+  <p>只写 <code>名称::</code>(地址留空)的行是<strong>不可点的分组标题</strong>。</p>
+  <p><code>ruleExplore</code> 的字段与 <code>ruleSearch</code> 相同(没有 <code>checkKeyWord</code>),逐项规则默认在列表元素内求值。</p>
+  <h3>详情 <code>ruleBookInfo</code></h3>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>init</code></td><td>先求值,结果<strong>替换当前内容</strong>;后面所有字段都在它上面求值。常写 <code>@put:{…}</code></td></tr>
+    <tr><td><code>name</code> / <code>author</code> / <code>kind</code> / <code>wordCount</code> / <code>lastChapter</code> / <code>updateTime</code></td><td>逐项</td></tr>
+    <tr><td><code>intro</code></td><td>简介。以 <code>&lt;usehtml&gt;</code> / <code>&lt;md&gt;</code> / <code>&lt;useweb&gt;</code> 开头则原样存,否则按 HTML 净化</td></tr>
+    <tr><td><code>coverUrl</code></td><td>封面,绝对化</td></tr>
+    <tr><td><code>tocUrl</code></td><td>目录页地址;不给就用 <code>bookUrl</code> 当目录页</td></tr>
+    <tr><td><code>canReName</code></td><td>非空时允许覆盖搜索结果里的书名/作者</td></tr>
+    <tr><td><code>downloadUrls</code></td><td>下载源(与 <code>tocUrl</code> 二选一)</td></tr>
+    <tr><td><code>preRequests</code></td><td>见 §6</td></tr>
+  </table>
+  <p>坑:很多站的目录链接不是详情页的 <code>&lt;a&gt;</code> 属性,而是"查看全部章节"按钮的 <code>href</code>。用 <code>init</code> + <code>@put</code> 抽出来最稳:</p>
+  <pre><code>{
+  "ruleBookInfo": {
+    "init": "@put:{\"m\":\"a.all-chapter@href\",\"n\":\"h1@text\"}",
+    "name": "@get:{n}",
+    "tocUrl": "@get:{m}"
+  }
+}</code></pre>
+  <h3>目录 <code>ruleToc</code></h3>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>chapterList</code></td><td>章节元素。<code>-</code> 前缀 = 倒序(从旧到新),<code>+</code> 仅剥掉。<strong>写成 <code>list</code> 也认</strong>(兼容),但建议用 <code>chapterList</code></td></tr>
+    <tr><td><code>chapterName</code> / <code>chapterUrl</code></td><td>逐章字段</td></tr>
+    <tr><td><code>isVolume</code></td><td>一级目录(卷),此时 <code>chapterUrl</code> 可空,标题+序号当占位</td></tr>
+    <tr><td><code>isVip</code> / <code>isPay</code></td><td>为真则打标记</td></tr>
+    <tr><td><code>nextTocUrl</code></td><td>下一页地址(列表),引擎按目录页地址绝对化;多页会并发抓</td></tr>
+    <tr><td><code>formatJs</code></td><td>全部解析完后逐章执行,返回值改写章节名</td></tr>
+    <tr><td><code>preRequests</code></td><td>见 §6</td></tr>
+  </table>
+  <p>判据:目录为空 → 抛「章节列表为空」,界面显示"没有获取到章节信息"。 <code>nextTocUrl</code> 必须给出<strong>地址</strong>;如果下一页是 <code>javascript:</code> 或空 <code>&lt;a&gt;</code>,别写这个字段。</p>
+  <h3>正文 <code>ruleContent</code></h3>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>content</code></td><td>正文。取 <code>@html</code> 能保住段落;取 <code>@text</code> 会把段落并成一行</td></tr>
+    <tr><td><code>subContent</code></td><td>副内容(歌词/弹幕等),文本源基本不用</td></tr>
+    <tr><td><code>title</code></td><td>正文标题规则,可含图片;<strong>优先于章节名</strong></td></tr>
+    <tr><td><code>nextContentUrl</code></td><td>正文下一页地址(列表)</td></tr>
+    <tr><td><code>replaceRegex</code></td><td>全量替换,逐行 trim 后执行</td></tr>
+    <tr><td><code>webJs</code></td><td>抓下一页时额外执行的 JS</td></tr>
+  </table>
+  <p>判据:正文为空 → 抛「正文为空」;<code>content</code> 里的相对图片地址会被绝对化。</p>
+  <hr>
+<h1>05 前置请求与 JS</h1>
+  <p class="lead">要令牌就先拿令牌;规则里的 JS 是一次独立求值,别指望顶层 var 跨规则存活。</p>
+
+  <h2>前置请求 <code>preRequests</code>(高级)</h2>
+  <p>有些站要"先拿令牌,再取页面"。<code>preRequests</code> 是<strong>声明式请求链</strong>:五个规则段都能配, 按顺序发,把响应里的值存进变量表,后面的规则照常写 <code>@get{key}</code>。</p>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>url</code></td><td>这一跳的地址(可含 <code>{{}}</code>、<code>@get{}</code>)</td></tr>
+    <tr><td><code>method</code></td><td><code>GET</code> / <code>POST</code>(大小写不敏感)</td></tr>
+    <tr><td><code>header</code></td><td>这一跳的额外头:JSON 文本或逐行 <code>K: V</code>;与源 <code>header</code> 合并,<strong>同名时这一跳优先</strong></td></tr>
+    <tr><td><code>params</code></td><td>拼到地址上的查询串,如 <code>a=b&amp;c=d</code></td></tr>
+    <tr><td><code>request</code>(别名 <code>body</code>)</td><td>POST 请求体</td></tr>
+    <tr><td><code>response.put</code></td><td><code>{ "变量名": "在响应体上求值的规则" }</code></td></tr>
+    <tr><td><code>response.respones</code></td><td>响应体上的表达式(拼写如此);只接受字符串结果</td></tr>
+    <tr><td><code>response.engine</code></td><td><code>xpath</code> / <code>json</code>(只作提示;解析器按内容自动判定)</td></tr>
+    <tr><td><code>requestEncode</code></td><td>请求体编码,如 <code>gbk</code></td></tr>
+    <tr><td><code>forbidCookie</code></td><td><code>true</code> = 这一跳不带源 cookie</td></tr>
+    <tr><td><code>domains</code></td><td>跨域白名单(本引擎<strong>只记录、不拦</strong>)</td></tr>
+  </table>
+  <p>语义:</p>
+  <ul>
+    <li>每跳按顺序执行,<strong>任何一跳失败即整条链中止</strong>(<code>callTime &lt; 0</code> / 非 2xx 都算失败),报错走调试面板的「前置请求(N 跳)」;</li>
+    <li>每跳自动落五个键:<code>preUrl{N}</code>(最终地址)、<code>preResHeader{N}</code>(请求头)、<code>preRepHeader{N}</code>(响应头)、<code>preBody{N}</code>,N 从 1 起;</li>
+    <li><code>preRepHeader{N}</code> 是<strong>对象 JSON</strong>:<code>@get{preRepHeader1.contentType}</code> 与<code>@get{preRepHeader1.content-type}</code> 两种写法都能读,多值头(<code>set-cookie</code>)按 <code>, </code> 拼成一串。<strong>只有普通 HTTP 抓取有</strong>;<code>,{"webView":true}</code> 那几条跳拿不到响应头,读出来是空串;</li>
+    <li><code>put</code> 的落点<strong>只在这一趟操作内有效</strong>(搜索一趟 / 一本书一趟),不写源变量 ——要跨章节复用请显式写 <code>cache.put</code>;</li>
+    <li><code>responseEncode</code> <strong>不生效</strong>(编码由引擎自动判定)。</li>
+  </ul>
+  <p>示例:</p>
+  <pre><code>{
+  "ruleSearch": {
+    "preRequests": [
+      {
+        "url": "https://api.example.com/token",
+        "method": "POST",
+        "header": "{\"Content-Type\":\"application/json\"}",
+        "request": "{\"appId\":\"reader\"}",
+        "response": { "put": { "tok": "$.data.token" } }
+      }
+    ],
+    "bookList": "$.data.list[*]",
+    "name": "$.name",
+    "author": "$.author",
+    "bookUrl": "$.url"
+  }
+}</code></pre>
+  <p>然后 <code>searchUrl</code> 里就能写 <code>&amp;t=@get{tok}</code>。</p>
+  <h2>JS 规则</h2>
+  <h3>三种写法</h3>
+  <table>
+    <tr><th>写法</th><th>用途</th></tr>
+    <tr><td><code>@js:代码</code></td><td>整段是 JS,返回值当结果。<strong>贪婪到串尾</strong></td></tr>
+    <tr><td><code>&lt;js&gt;代码&lt;/js&gt;</code></td><td>嵌在规则中间,返回 HTML 片段拼回去(正文里补图/换行常用)</td></tr>
+    <tr><td><code>@webjs:代码</code></td><td>在后台 WebView 里执行(站点自己算出来的地址/正文)</td></tr>
+  </table>
+  <h3>常用 <code>java.*</code>(白名单,96 个)</h3>
+  <table>
+    <tr><th>分类</th><th>方法</th></tr>
+    <tr><td>网络</td><td><code>java.ajax(url[, options])</code>、<code>java.get/post/head</code>、<code>java.connect</code>、<code>java.ajaxAll</code></td></tr>
+    <tr><td>编解码</td><td><code>java.base64Encode/Decode</code>、<code>java.md5Encode</code>、<code>java.hexDecodeToString</code>、<code>java.aes*</code></td></tr>
+    <tr><td>宿主</td><td><code>java.log</code>、<code>java.toast</code>、<code>java.open</code>、<code>java.setClipboard</code>、<code>java.getVerificationCode</code></td></tr>
+    <tr><td>规则求值</td><td><code>java.getString(rule)</code>、<code>java.getElement(s)(rule)</code>、<code>java.getStringList(rule)</code></td></tr>
+    <tr><td>变量</td><td><code>java.get(key)</code> / <code>java.put(key, value)</code>(源级持久变量,跨操作保留)</td></tr>
+    <tr><td>Cookie</td><td><code>java.getCookie(url)</code> / <code>java.setCookie(url, v)</code> / <code>java.cookieToMap(cookie)</code></td></tr>
+    <tr><td>请求重放</td><td><code>java.ajaxCache</code>、<code>java.syncResponse</code></td></tr>
+  </table>
+  <p>不在白名单里的成员<strong>一调就抛</strong>(不是静默 undefined)。完整名单见 <code>src/engine/js/javaSurface.ts</code>。</p>
+  <h3>绑定变量(JS 里直接可见)</h3>
+  <table>
+    <tr><th>名字</th><th>值</th></tr>
+    <tr><td><code>source</code> / <code>java</code></td><td>源对象自身(<code>source.getVariable()</code>、<code>source.get/put</code>)</td></tr>
+    <tr><td><code>baseUrl</code></td><td>源地址(<code>bookSourceUrl</code>)</td></tr>
+    <tr><td><code>book</code> / <code>chapter</code></td><td>当前书 / 当前章(规则求值期)</td></tr>
+    <tr><td><code>nextChapterUrl</code></td><td>下一章地址</td></tr>
+    <tr><td><code>title</code></td><td>当前标题</td></tr>
+    <tr><td><code>result</code></td><td>上一步的结果</td></tr>
+    <tr><td><code>src</code></td><td>源级持久数据的引用</td></tr>
+    <tr><td><code>cache</code> / <code>cookie</code></td><td><code>CacheManager</code> / <code>CookieStore</code></td></tr>
+    <tr><td><code>fromBookInfo</code></td><td>是否来自详情页解析</td></tr>
+  </table>
+  <h3>求值模型(必须知道)</h3>
+  <p>每条规则的 JS 是<strong>一次独立求值</strong>:顶层 <code>var</code>/<code>let</code> 不会跨规则、跨求值存活。要跨步骤传值,用三种之一:</p>
+  <ol>
+    <li><code>@put:{…}</code> 写变量 + <code>@get{…}</code> 读(同一趟操作内);</li>
+    <li><code>java.put(key, value)</code> + <code>java.get(key)</code>(持久,跨操作);</li>
+    <li><code>cache.put(key, value)</code> + <code>cache.get(key)</code>(带 TTL,秒)。</li>
+  </ol>
+  <p><code>jsLib</code> 里的函数每次求值都会铺上,可以当"共享工具函数"用。</p>
+  <hr>
+<h1>06 订阅源·验证·常见坑·自检</h1>
+  <p class="lead">订阅源是另一套扁平字段;交付前至少跑一次验证,再对着坑表与自检清单过一遍。</p>
+
+  <h2>订阅源(单 url 源)</h2>
+  <p>源仓里大量是"单 url 源":没有分类层,打开直接进阅读页。JSON 是<strong>另一套字段</strong>(扁平,不嵌套 <code>rule*</code> 对象):</p>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>sourceUrl</code></td><td>唯一主键,必填</td></tr>
+    <tr><td><code>sourceName</code></td><td>显示名</td></tr>
+    <tr><td><code>type</code></td><td><code>0</code> 网页 / <code>1</code> 图片 / <code>2</code> 视频</td></tr>
+    <tr><td><code>singleUrl</code></td><td><code>true</code> = 无分类层,直接阅读页</td></tr>
+    <tr><td><code>sortUrl</code></td><td>分类地址(行式 <code>名称::地址</code>,支持 <code>{{page}}</code>;<code>名称::</code> 单独一行 = 分组标题)</td></tr>
+    <tr><td><code>articleStyle</code></td><td>列表样式 <code>0</code>–<code>4</code></td></tr>
+    <tr><td><code>ruleArticles</code></td><td>文章列表元素;留空走默认 RSS/HTML 解析</td></tr>
+    <tr><td><code>ruleNextPage</code></td><td>下一页;写 <code>PAGE</code> = 按 <code>sortUrl</code> 的 <code>{{page}}</code> 翻页</td></tr>
+    <tr><td><code>ruleTitle</code> / <code>ruleLink</code> / <code>ruleImage</code> / <code>ruleDescription</code> / <code>rulePubDate</code></td><td>逐项字段</td></tr>
+    <tr><td><code>ruleContent</code></td><td>正文规则(字符串本体)</td></tr>
+  </table>
+  <p>书源与订阅源<strong>不能混在一个数组里导入</strong>:导入入口按类型分别校验主键。</p>
+  <h2>验证</h2>
+  <h3>应用内(交付前至少做一次)</h3>
+  <ol>
+    <li>书源管理 → 导入 → 选中源 → <strong>校验</strong>(搜索 / 详情 / 目录 / 正文分步跑);</li>
+    <li>看每步的失败原因与「正文 N 字」—— 正文只拿到几十字通常是抓到了广告壳;</li>
+    <li>发现页点一个分类,确认分页能翻到第 2 页。</li>
+  </ol>
+  <h3>命令行(有源码时)</h3>
+  <pre><code>pnpm exec vite-node scripts/e2e-chain.ts &lt;书源.json&gt; &lt;书名&gt; [作者]</code></pre>
+  <p>跑法:搜索 → 详情 → 目录 → 正文,打印每一步的中间结果与耗时。失败时先看<strong>哪一步先空</strong>, 不要从正文倒推。</p>
+  <h3>调试页</h3>
+  <p>单步调试能看到:请求地址与请求头、原始响应、每条规则的求值输入/输出、前置请求的逐跳记录。规则写错时,它比"界面上是空的"有用得多。</p>
+  <h2>常见坑(真实踩过的)</h2>
+  <table>
+    <tr><th>症状</th><th>原因</th><th>做法</th></tr>
+    <tr><td>目录永远"没有获取到章节信息"</td><td>列表写进 <code>list</code> 而读取路径要 <code>chapterList</code></td><td>写 <code>chapterList</code>(兼容字段只兜底一次)</td></tr>
+    <tr><td>列表只有第 1 页</td><td>地址里没有 <code>{{page}}</code></td><td>补 <code>{{page}}</code>,或给 <code>nextTocUrl</code> 真地址</td></tr>
+    <tr><td>搜索出来一条但信息全空</td><td><code>bookList</code> 选择器没命中,整页被当单本书</td><td>用调试页看列表元素命中数,先修 <code>bookList</code></td></tr>
+    <tr><td><code>tocUrl</code> 总是站根地址</td><td><code>init</code> 里 <code>@put</code> 的值没取到,<code>tocUrl</code> 空 → 兜底站根</td><td>用 <code>@get</code> 前先确认 <code>init</code> 的结果,别把 <code>@put</code> 写在会报错的规则后面</td></tr>
+    <tr><td>搜索 400 / 关键词丢失</td><td>关键词被二次编码</td><td><code>{{key}}</code> 已编码,JS 里不要再 <code>encodeURIComponent</code></td></tr>
+    <tr><td>POST 搜索没生效</td><td>没写 <code>,{…}</code> 选项</td><td>地址后补 <code>,{"method":"POST","body":"…"}</code></td></tr>
+    <tr><td>正文段落全并成一行</td><td><code>content</code> 用了 <code>@text</code></td><td>改 <code>@html</code>,或 <code>&lt;js&gt;</code> 里按 <code>&lt;p&gt;</code> 拼 <code>\r\n\r\n</code></td></tr>
+    <tr><td>图片 403</td><td>图片站校验 Referer</td><td>图片地址本体会走网关带上源站 Referer;仍 403 时把图片信息写进 <code>&lt;js&gt;</code> 返回的 <code>src</code>,由宿主按 URL 直取</td></tr>
+    <tr><td>规则里有 <code>||</code> 却不生效</td><td>混用了组合子</td><td>一条规则只留一种组合子,或拆成 <code>@js:</code></td></tr>
+    <tr><td>JS 里 <code>var</code> 下一段读不到</td><td>一次求值一个作用域</td><td>改用 <code>java.put</code>/<code>@put</code> 传值</td></tr>
+  </table>
+  <h2>交付前自检清单</h2>
+  <ul>
+    <li>☐ 只输出一个 JSON 值,能 <code>JSON.parse</code> 通过(没有注释、尾逗号、单引号);</li>
+    <li>☐ <code>bookSourceUrl</code> / <code>bookSourceName</code> 非空;<code>bookSourceUrl</code> 是目标站真实域名;</li>
+    <li>☐ <code>bookSourceType</code> 与内容形态一致(文本 <code>0</code> / 图片 <code>2</code> / 音频 <code>1</code>);</li>
+    <li>☐ <code>searchUrl</code> 里 <code>{{key}}</code> 与 <code>{{page}}</code> 位置正确,POST 补了 <code>,{…}</code>;</li>
+    <li>☐ <code>ruleSearch.bookList</code> 在真实页面上能命中(不是整页兜底);</li>
+    <li>☐ <code>bookUrl</code> 给的是详情页而不是列表页/首页;</li>
+    <li>☐ <code>ruleBookInfo.tocUrl</code> 与 <code>ruleToc.chapterList</code> 都能从真实页面取到;</li>
+    <li>☐ <code>ruleToc.chapterName</code> / <code>chapterUrl</code> 在<strong>章节元素</strong>内求值(不是整页);</li>
+    <li>☐ <code>ruleContent.content</code> 拿到的是正文而不是导航/广告壳;</li>
+    <li>☐ 有分类页的源给了 <code>exploreUrl</code> + <code>ruleExplore</code>,且 <code>enabledExplore: true</code>;</li>
+    <li>☐ 相对地址没有写成绝对站根(交给引擎绝对化,换域名时不用改);</li>
+    <li>☐ 没有把别家字段名(<code>ruleUrl</code> / <code>list</code> / <code>chapterList</code> 放错段)混进来;</li>
+    <li>☐ 拿不到真实页面结构时,明确说"需要页面片段",而不是编造选择器。</li>
+  </ul>
+</usehtml></article>
+</body>
+</html>
