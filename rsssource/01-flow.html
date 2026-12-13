@@ -16,8 +16,8 @@
       </ul>
     </li>
     <li>再对每一篇取 <code>ruleTitle</code> / <code>rulePubDate</code> / <code>ruleImage</code> / <code>ruleLink</code>;</li>
-    <li>看 <code>ruleDescription</code>:有就取列表页上的摘要;</li>
-    <li>看 <code>ruleContent</code>:有就取正文,没有就打开原网页。</li>
+    <li>看 <code>ruleDescription</code>:有就取列表页上的摘要(只显示在列表里,不会进正文);</li>
+    <li>看 <code>ruleContent</code>:有就取正文,没有就打开原网页。例外是标准 RSS 自带 <code>content:encoded</code> 的那些 —— 它们直接用 feed 正文,不打开原网页。</li>
   </ol>
 
   <h2>由此分成三种源</h2>
@@ -26,7 +26,7 @@
   <p>绝大多数 RSS/Atom 都属于这一档。规则一个都不用写,写了反而可能把默认行为顶掉。</p>
 
   <h3>② 有列表 + 有描述</h3>
-  <p>站点没有 RSS,但列表页上"标题 + 摘要"都齐了。列表页直接当订阅源用,点进去打开原网页。</p>
+  <p>站点没有 RSS,但列表页上"标题 + 摘要"都齐了。列表页直接当订阅源用,点进去打开原网页(列表项自带 <code>content:encoded</code> 的 RSS 除外,那种会直接显示 feed 正文)。</p>
   <pre><code>"ruleArticles": "class.post-list@tag.li",
 "ruleTitle": "tag.a@text",
 "ruleLink": "tag.a@href",
@@ -48,12 +48,12 @@
   <p>有两个含义,别混:</p>
   <ul>
     <li>写成一个<strong>地址规则</strong>(如 <code>class.next@href</code>)—— 从列表页里取"下一页"的链接;</li>
-    <li>写成字面量 <code>PAGE</code> —— 表示"按 <code>sortUrl</code> 里的 <code>{{page}}</code> 翻页",软件把页码加一重发。</li>
+    <li>写成字面量 <code>PAGE</code> —— 表示"按 <code>sortUrl</code> 里的 <code>{{page}}</code> 翻页",软件把页码加一重发。<strong>只有 sortUrl 里真的带 <code>{{page}}</code> 才有用</strong>;不带的话每页抓到的都是同一个地址,去重后第 2 页就到底。</li>
   </ul>
   <p>两者都返回空就走到底了。</p>
 
   <h2>单 url 源</h2>
-  <p>整个站的内容就在一个页面上(或者你想把某一页当"订阅"读)。把 <code>singleUrl</code> 设成 <code>true</code>,再加上 <code>loadWithBaseUrl</code>,软件会用内置浏览器<strong>把这一页整个加载出来</strong>当文章读 —— 页面自己的脚本照跑,视频也能播。</p>
+  <p>整个站的内容就在一个页面上(或者你想把某一页当"订阅"读)。把 <code>singleUrl</code> 设成 <code>true</code> 就够了:软件会用内置浏览器<strong>把这一页整个加载出来</strong>当文章读 —— 页面自己的脚本照跑,视频也能播。<code>loadWithBaseUrl</code> 管的是正文文档的 base 地址(相对图片/链接的基准),这一档不参与,不用填。</p>
   <p>这一档不解析列表,所以 <code>ruleArticles</code> 之类都不需要。</p>
 
   <h2>排查顺序</h2>
