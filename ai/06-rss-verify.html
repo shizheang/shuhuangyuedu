@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>06 订阅源·验证·常见坑·自检</title></head>
+<body>
+<article class="doc"><usehtml>
+  <h1>06 订阅源·验证·常见坑·自检</h1>
+  <p class="lead">订阅源是另一套扁平字段;交付前至少跑一次验证,再对着坑表与自检清单过一遍。</p>
+
+  <h2>订阅源(单 url 源)</h2>
+  <p>源仓里大量是"单 url 源":没有分类层,打开直接进阅读页。JSON 是<strong>另一套字段</strong>(扁平,不嵌套 <code>rule*</code> 对象):</p>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>sourceUrl</code></td><td>唯一主键,必填</td></tr>
+    <tr><td><code>sourceName</code></td><td>显示名</td></tr>
+    <tr><td><code>type</code></td><td><code>0</code> 网页 / <code>1</code> 图片 / <code>2</code> 视频</td></tr>
+    <tr><td><code>singleUrl</code></td><td><code>true</code> = 无分类层,直接阅读页</td></tr>
+    <tr><td><code>sortUrl</code></td><td>分类地址(行式 <code>名称::地址</code>,支持 <code>{{page}}</code>;<code>名称::</code> 单独一行 = 分组标题)</td></tr>
+    <tr><td><code>articleStyle</code></td><td>列表样式 <code>0</code>–<code>4</code></td></tr>
+    <tr><td><code>ruleArticles</code></td><td>文章列表元素;留空走默认 RSS/HTML 解析</td></tr>
+    <tr><td><code>ruleNextPage</code></td><td>下一页;写 <code>PAGE</code> = 按 <code>sortUrl</code> 的 <code>{{page}}</code> 翻页</td></tr>
+    <tr><td><code>ruleTitle</code> / <code>ruleLink</code> / <code>ruleImage</code> / <code>ruleDescription</code> / <code>rulePubDate</code></td><td>逐项字段</td></tr>
+    <tr><td><code>ruleContent</code></td><td>正文规则(字符串本体)</td></tr>
+  </table>
+  <p>书源与订阅源<strong>不能混在一个数组里导入</strong>:导入入口按类型分别校验主键。</p>
+  <h2>验证</h2>
+  <h3>应用内(交付前至少做一次)</h3>
+  <ol>
+    <li>书源管理 → 导入 → 选中源 → <strong>校验</strong>(搜索 / 详情 / 目录 / 正文分步跑);</li>
+    <li>看每步的失败原因与「正文 N 字」—— 正文只拿到几十字通常是抓到了广告壳;</li>
+    <li>发现页点一个分类,确认分页能翻到第 2 页。</li>
+  </ol>
+  <h3>命令行(有源码时)</h3>
+  <pre><code>pnpm exec vite-node scripts/e2e-chain.ts &lt;书源.json&gt; &lt;书名&gt; [作者]</code></pre>
+  <p>跑法:搜索 → 详情 → 目录 → 正文,打印每一步的中间结果与耗时。失败时先看<strong>哪一步先空</strong>, 不要从正文倒推。</p>
+  <h3>调试页</h3>
+  <p>单步调试能看到:请求地址与请求头、原始响应、每条规则的求值输入/输出、前置请求的逐跳记录。规则写错时,它比"界面上是空的"有用得多。</p>
+  <h2>常见坑(真实踩过的)</h2>
+  <table>
+    <tr><th>症状</th><th>原因</th><th>做法</th></tr>
+    <tr><td>目录永远"没有获取到章节信息"</td><td>列表写进 <code>list</code> 而读取路径要 <code>chapterList</code></td><td>写 <code>chapterList</code>(兼容字段只兜底一次)</td></tr>
+    <tr><td>列表只有第 1 页</td><td>地址里没有 <code>{{page}}</code></td><td>补 <code>{{page}}</code>,或给 <code>nextTocUrl</code> 真地址</td></tr>
+    <tr><td>搜索出来一条但信息全空</td><td><code>bookList</code> 选择器没命中,整页被当单本书</td><td>用调试页看列表元素命中数,先修 <code>bookList</code></td></tr>
+    <tr><td><code>tocUrl</code> 总是站根地址</td><td><code>init</code> 里 <code>@put</code> 的值没取到,<code>tocUrl</code> 空 → 兜底站根</td><td>用 <code>@get</code> 前先确认 <code>init</code> 的结果,别把 <code>@put</code> 写在会报错的规则后面</td></tr>
+    <tr><td>搜索 400 / 关键词丢失</td><td>关键词被二次编码</td><td><code>{{key}}</code> 已编码,JS 里不要再 <code>encodeURIComponent</code></td></tr>
+    <tr><td>POST 搜索没生效</td><td>没写 <code>,{…}</code> 选项</td><td>地址后补 <code>,{"method":"POST","body":"…"}</code></td></tr>
+    <tr><td>正文段落全并成一行</td><td><code>content</code> 用了 <code>@text</code></td><td>改 <code>@html</code>,或 <code>&lt;js&gt;</code> 里按 <code>&lt;p&gt;</code> 拼 <code>\r\n\r\n</code></td></tr>
+    <tr><td>图片 403</td><td>图片站校验 Referer</td><td>图片地址本体会走网关带上源站 Referer;仍 403 时把图片信息写进 <code>&lt;js&gt;</code> 返回的 <code>src</code>,由宿主按 URL 直取</td></tr>
+    <tr><td>规则里有 <code>||</code> 却不生效</td><td>混用了组合子</td><td>一条规则只留一种组合子,或拆成 <code>@js:</code></td></tr>
+    <tr><td>JS 里 <code>var</code> 下一段读不到</td><td>一次求值一个作用域</td><td>改用 <code>java.put</code>/<code>@put</code> 传值</td></tr>
+  </table>
+  <h2>交付前自检清单</h2>
+  <ul>
+    <li>☐ 只输出一个 JSON 值,能 <code>JSON.parse</code> 通过(没有注释、尾逗号、单引号);</li>
+    <li>☐ <code>bookSourceUrl</code> / <code>bookSourceName</code> 非空;<code>bookSourceUrl</code> 是目标站真实域名;</li>
+    <li>☐ <code>bookSourceType</code> 与内容形态一致(文本 <code>0</code> / 图片 <code>2</code> / 音频 <code>1</code>);</li>
+    <li>☐ <code>searchUrl</code> 里 <code>{{key}}</code> 与 <code>{{page}}</code> 位置正确,POST 补了 <code>,{…}</code>;</li>
+    <li>☐ <code>ruleSearch.bookList</code> 在真实页面上能命中(不是整页兜底);</li>
+    <li>☐ <code>bookUrl</code> 给的是详情页而不是列表页/首页;</li>
+    <li>☐ <code>ruleBookInfo.tocUrl</code> 与 <code>ruleToc.chapterList</code> 都能从真实页面取到;</li>
+    <li>☐ <code>ruleToc.chapterName</code> / <code>chapterUrl</code> 在<strong>章节元素</strong>内求值(不是整页);</li>
+    <li>☐ <code>ruleContent.content</code> 拿到的是正文而不是导航/广告壳;</li>
+    <li>☐ 有分类页的源给了 <code>exploreUrl</code> + <code>ruleExplore</code>,且 <code>enabledExplore: true</code>;</li>
+    <li>☐ 相对地址没有写成绝对站根(交给引擎绝对化,换域名时不用改);</li>
+    <li>☐ 没有把别家字段名(<code>ruleUrl</code> / <code>list</code> / <code>chapterList</code> 放错段)混进来;</li>
+    <li>☐ 拿不到真实页面结构时,明确说"需要页面片段",而不是编造选择器。</li>
+  </ul>
+</usehtml></article>
+</body>
+</html>

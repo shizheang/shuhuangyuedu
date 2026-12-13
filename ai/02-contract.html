@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>02 输出契约与最小骨架</title></head>
+<body>
+<article class="doc"><usehtml>
+  <h1>02 输出契约与最小骨架</h1>
+  <p class="lead">导入侧只校验主键非空 —— 写得进库不等于跑得通。先照骨架改选择器,再逐条过契约。</p>
+
+  <h2>输出契约(硬性)</h2>
+  <table>
+    <tr><th>#</th><th>要求</th></tr>
+    <tr><td>1</td><td>只输出<strong>一个 JSON 值</strong>:单源 = 对象;多源 = 对象数组。数组里不要塞 <code>null</code>。</td></tr>
+    <tr><td>2</td><td><code>bookSourceUrl</code>(唯一主键)与 <code>bookSourceName</code>(显示名)必填;其余字段可省。</td></tr>
+    <tr><td>3</td><td>五个规则段(<code>ruleSearch</code> / <code>ruleExplore</code> / <code>ruleBookInfo</code> / <code>ruleToc</code> / <code>ruleContent</code>)是<strong>对象</strong>,不是字符串。</td></tr>
+    <tr><td>4</td><td>段内每条规则是<strong>字符串</strong>;不要写成 <code>{"selector": "..."}</code> 这种对象。</td></tr>
+    <tr><td>5</td><td>JSON 里<strong>不能有注释、尾逗号、单引号</strong>;字符串内换行写 <code>\n</code>。</td></tr>
+    <tr><td>6</td><td>正则直接写本体,不要 <code>/…/</code> 包裹,也不要 <code>i</code> 之类标志。</td></tr>
+    <tr><td>7</td><td><code>header</code> 字段本身是<strong>字符串</strong>(内容是一段 JSON 文本),或 <code>@js:</code> / <code>&lt;js&gt;</code> 求值。</td></tr>
+    <tr><td>8</td><td>站内地址可写相对路径(引擎按响应地址绝对化);<strong>跨站</strong>地址必须写绝对。</td></tr>
+    <tr><td>9</td><td>示例域名用 <code>example.com</code>;交付物里必须换成目标站真实域名。</td></tr>
+    <tr><td>10</td><td>一个站点一个源;同站不同入口(API/镜像)分成两个源,不要塞进一个。</td></tr>
+  </table>
+  <p>导入侧只校验一件事:主键非空。所以<strong>写得进库不等于跑得通</strong> —— 能不能跑通看 §5 的链语义。</p>
+  <h2>最小可运行骨架</h2>
+  <p>下面这份是<strong>完整可导入</strong>的形态(HTML 站,规则型)。把它当模板改选择器:</p>
+  <pre><code>{
+  "bookSourceUrl": "https://www.example.com",
+  "bookSourceName": "示例书源",
+  "bookSourceGroup": "示例",
+  "bookSourceType": 0,
+  "bookUrlPattern": "https://www\\.example\\.com/book/\\d+\\.html",
+  "enabled": true,
+  "enabledExplore": true,
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (Linux; Android 14)\"}",
+  "searchUrl": "/search?q={{key}}&amp;page={{page}}",
+  "exploreUrl": "玄幻::/list/xuanhuan/{{page}}.html\n都市::/list/dushi/{{page}}.html",
+  "ruleSearch": {
+    "bookList": ".book-list li",
+    "name": "h3 a@text",
+    "author": ".author@text",
+    "bookUrl": "h3 a@href",
+    "coverUrl": "img@data-src||img@src",
+    "intro": ".intro@text",
+    "lastChapter": ".last@text"
+  },
+  "ruleExplore": {
+    "bookList": ".book-list li",
+    "name": "h3 a@text",
+    "author": ".author@text",
+    "bookUrl": "h3 a@href",
+    "coverUrl": "img@data-src||img@src"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": ".info .author@text##作者：",
+    "intro": "#intro@html",
+    "coverUrl": ".cover img@src",
+    "kind": ".info .kind@text",
+    "lastChapter": ".last-chapter a@text",
+    "tocUrl": ".read-btn@href"
+  },
+  "ruleToc": {
+    "chapterList": "#list dd a",
+    "chapterName": "text",
+    "chapterUrl": "href",
+    "nextTocUrl": "a.next@href"
+  },
+  "ruleContent": {
+    "content": "#content@html",
+    "nextContentUrl": "a.next@href"
+  }
+}</code></pre>
+  <p>这份骨架对应五条链:搜索用 <code>searchUrl</code> + <code>ruleSearch</code>,发现用 <code>exploreUrl</code> + <code>ruleExplore</code>, 详情用 <code>ruleBookInfo</code>,目录用 <code>ruleToc</code>,正文用 <code>ruleContent</code>。</p>
+</usehtml></article>
+</body>
+</html>

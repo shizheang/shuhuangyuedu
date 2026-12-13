@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>05 前置请求与 JS</title></head>
+<body>
+<article class="doc"><usehtml>
+  <h1>05 前置请求与 JS</h1>
+  <p class="lead">要令牌就先拿令牌;规则里的 JS 是一次独立求值,别指望顶层 var 跨规则存活。</p>
+
+  <h2>前置请求 <code>preRequests</code>(高级)</h2>
+  <p>有些站要"先拿令牌,再取页面"。<code>preRequests</code> 是<strong>声明式请求链</strong>:五个规则段都能配, 按顺序发,把响应里的值存进变量表,后面的规则照常写 <code>@get{key}</code>。</p>
+  <table>
+    <tr><th>字段</th><th>说明</th></tr>
+    <tr><td><code>url</code></td><td>这一跳的地址(可含 <code>{{}}</code>、<code>@get{}</code>)</td></tr>
+    <tr><td><code>method</code></td><td><code>GET</code> / <code>POST</code>(大小写不敏感)</td></tr>
+    <tr><td><code>header</code></td><td>这一跳的额外头:JSON 文本或逐行 <code>K: V</code>;与源 <code>header</code> 合并,<strong>同名时这一跳优先</strong></td></tr>
+    <tr><td><code>params</code></td><td>拼到地址上的查询串,如 <code>a=b&amp;c=d</code></td></tr>
+    <tr><td><code>request</code>(别名 <code>body</code>)</td><td>POST 请求体</td></tr>
+    <tr><td><code>response.put</code></td><td><code>{ "变量名": "在响应体上求值的规则" }</code></td></tr>
+    <tr><td><code>response.respones</code></td><td>响应体上的表达式(拼写如此);只接受字符串结果</td></tr>
+    <tr><td><code>response.engine</code></td><td><code>xpath</code> / <code>json</code>(只作提示;解析器按内容自动判定)</td></tr>
+    <tr><td><code>requestEncode</code></td><td>请求体编码,如 <code>gbk</code></td></tr>
+    <tr><td><code>forbidCookie</code></td><td><code>true</code> = 这一跳不带源 cookie</td></tr>
+    <tr><td><code>domains</code></td><td>跨域白名单(本引擎<strong>只记录、不拦</strong>)</td></tr>
+  </table>
+  <p>语义:</p>
+  <ul>
+    <li>每跳按顺序执行,<strong>任何一跳失败即整条链中止</strong>(<code>callTime &lt; 0</code> / 非 2xx 都算失败),报错走调试面板的「前置请求(N 跳)」;</li>
+    <li>每跳自动落五个键:<code>preUrl{N}</code>(最终地址)、<code>preResHeader{N}</code>(请求头)、<code>preRepHeader{N}</code>(响应头)、<code>preBody{N}</code>,N 从 1 起;</li>
+    <li><code>preRepHeader{N}</code> 是<strong>对象 JSON</strong>:<code>@get{preRepHeader1.contentType}</code> 与<code>@get{preRepHeader1.content-type}</code> 两种写法都能读,多值头(<code>set-cookie</code>)按 <code>, </code> 拼成一串。<strong>只有普通 HTTP 抓取有</strong>;<code>,{"webView":true}</code> 那几条跳拿不到响应头,读出来是空串;</li>
+    <li><code>put</code> 的落点<strong>只在这一趟操作内有效</strong>(搜索一趟 / 一本书一趟),不写源变量 ——要跨章节复用请显式写 <code>cache.put</code>;</li>
+    <li><code>responseEncode</code> <strong>不生效</strong>(编码由引擎自动判定)。</li>
+  </ul>
+  <p>示例:</p>
+  <pre><code>{
+  "ruleSearch": {
+    "preRequests": [
+      {
+        "url": "https://api.example.com/token",
+        "method": "POST",
+        "header": "{\"Content-Type\":\"application/json\"}",
+        "request": "{\"appId\":\"reader\"}",
+        "response": { "put": { "tok": "$.data.token" } }
+      }
+    ],
+    "bookList": "$.data.list[*]",
+    "name": "$.name",
+    "author": "$.author",
+    "bookUrl": "$.url"
+  }
+}</code></pre>
+  <p>然后 <code>searchUrl</code> 里就能写 <code>&amp;t=@get{tok}</code>。</p>
+  <h2>JS 规则</h2>
+  <h3>三种写法</h3>
+  <table>
+    <tr><th>写法</th><th>用途</th></tr>
+    <tr><td><code>@js:代码</code></td><td>整段是 JS,返回值当结果。<strong>贪婪到串尾</strong></td></tr>
+    <tr><td><code>&lt;js&gt;代码&lt;/js&gt;</code></td><td>嵌在规则中间,返回 HTML 片段拼回去(正文里补图/换行常用)</td></tr>
+    <tr><td><code>@webjs:代码</code></td><td>在后台 WebView 里执行(站点自己算出来的地址/正文)</td></tr>
+  </table>
+  <h3>常用 <code>java.*</code>(白名单,96 个)</h3>
+  <table>
+    <tr><th>分类</th><th>方法</th></tr>
+    <tr><td>网络</td><td><code>java.ajax(url[, options])</code>、<code>java.get/post/head</code>、<code>java.connect</code>、<code>java.ajaxAll</code></td></tr>
+    <tr><td>编解码</td><td><code>java.base64Encode/Decode</code>、<code>java.md5Encode</code>、<code>java.hexDecodeToString</code>、<code>java.aes*</code></td></tr>
+    <tr><td>宿主</td><td><code>java.log</code>、<code>java.toast</code>、<code>java.open</code>、<code>java.setClipboard</code>、<code>java.getVerificationCode</code></td></tr>
+    <tr><td>规则求值</td><td><code>java.getString(rule)</code>、<code>java.getElement(s)(rule)</code>、<code>java.getStringList(rule)</code></td></tr>
+    <tr><td>变量</td><td><code>java.get(key)</code> / <code>java.put(key, value)</code>(源级持久变量,跨操作保留)</td></tr>
+    <tr><td>Cookie</td><td><code>java.getCookie(url)</code> / <code>java.setCookie(url, v)</code> / <code>java.cookieToMap(cookie)</code></td></tr>
+    <tr><td>请求重放</td><td><code>java.ajaxCache</code>、<code>java.syncResponse</code></td></tr>
+  </table>
+  <p>不在白名单里的成员<strong>一调就抛</strong>(不是静默 undefined)。完整名单见 <code>src/engine/js/javaSurface.ts</code>。</p>
+  <h3>绑定变量(JS 里直接可见)</h3>
+  <table>
+    <tr><th>名字</th><th>值</th></tr>
+    <tr><td><code>source</code> / <code>java</code></td><td>源对象自身(<code>source.getVariable()</code>、<code>source.get/put</code>)</td></tr>
+    <tr><td><code>baseUrl</code></td><td>源地址(<code>bookSourceUrl</code>)</td></tr>
+    <tr><td><code>book</code> / <code>chapter</code></td><td>当前书 / 当前章(规则求值期)</td></tr>
+    <tr><td><code>nextChapterUrl</code></td><td>下一章地址</td></tr>
+    <tr><td><code>title</code></td><td>当前标题</td></tr>
+    <tr><td><code>result</code></td><td>上一步的结果</td></tr>
+    <tr><td><code>src</code></td><td>源级持久数据的引用</td></tr>
+    <tr><td><code>cache</code> / <code>cookie</code></td><td><code>CacheManager</code> / <code>CookieStore</code></td></tr>
+    <tr><td><code>fromBookInfo</code></td><td>是否来自详情页解析</td></tr>
+  </table>
+  <h3>求值模型(必须知道)</h3>
+  <p>每条规则的 JS 是<strong>一次独立求值</strong>:顶层 <code>var</code>/<code>let</code> 不会跨规则、跨求值存活。要跨步骤传值,用三种之一:</p>
+  <ol>
+    <li><code>@put:{…}</code> 写变量 + <code>@get{…}</code> 读(同一趟操作内);</li>
+    <li><code>java.put(key, value)</code> + <code>java.get(key)</code>(持久,跨操作);</li>
+    <li><code>cache.put(key, value)</code> + <code>cache.get(key)</code>(带 TTL,秒)。</li>
+  </ol>
+  <p><code>jsLib</code> 里的函数每次求值都会铺上,可以当"共享工具函数"用。</p>
+</usehtml></article>
+</body>
+</html>

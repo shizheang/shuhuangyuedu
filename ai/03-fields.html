@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>03 字段与规则语法</title></head>
+<body>
+<article class="doc"><usehtml>
+  <h1>03 字段与规则语法</h1>
+  <p class="lead">顶层字段只写有把握的;规则语法必须掌握的就这几张表:模式前缀、取值链、组合子、正则、变量。</p>
+
+  <h2>顶层字段</h2>
+  <table>
+    <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+    <tr><td><code>bookSourceUrl</code></td><td>字符串</td><td><strong>唯一主键</strong>,必填。建议写站点首页;中文/任意串也接受(只当主键)。</td></tr>
+    <tr><td><code>bookSourceName</code></td><td>字符串</td><td>显示名,必填。重名不报错,但列表里分不清。</td></tr>
+    <tr><td><code>bookSourceGroup</code></td><td>字符串</td><td>分组名,可空。</td></tr>
+    <tr><td><code>bookSourceType</code></td><td>数字</td><td><code>0</code> 文本 / <code>1</code> 音频 / <code>2</code> 图片 / <code>3</code> 文件 / <code>4</code> 视频。<strong>决定阅读器怎么渲染正文</strong>。</td></tr>
+    <tr><td><code>bookUrlPattern</code></td><td>字符串</td><td>详情页地址的正则。用于「粘贴网址反查源」,也是列表 <code>bookUrl</code> 命中后的详情捷径。建议给。</td></tr>
+    <tr><td><code>enabled</code></td><td>布尔</td><td>是否启用,默认 <code>true</code>。</td></tr>
+    <tr><td><code>enabledExplore</code></td><td>布尔</td><td>是否在发现页出现,默认 <code>false</code>。有分类页就给 <code>true</code>。</td></tr>
+    <tr><td><code>header</code></td><td>字符串</td><td>公共请求头,JSON 文本或 <code>@js:</code>/<code>&lt;js&gt;</code>。UA 缺省由注入层补。</td></tr>
+    <tr><td><code>enabledCookieJar</code></td><td>布尔</td><td>需要登录态/会话 cookie 时给 <code>true</code>。</td></tr>
+    <tr><td><code>jsLib</code></td><td>字符串</td><td>共享 JS 库函数,每次规则 JS 求值前都会铺上。</td></tr>
+    <tr><td><code>loginUrl</code></td><td>字符串</td><td>登录地址或登录脚本。<strong>打开源时自动求值一次</strong>(本仓库扩展);其顶层声明会注入后续求值。</td></tr>
+    <tr><td><code>concurrentRate</code></td><td>字符串</td><td>限速,形如 <code>"1/1000"</code>(1 次 / 1000ms)。防封站时用。</td></tr>
+    <tr><td><code>searchUrl</code></td><td>字符串</td><td>搜索地址模板,见 §5.1。</td></tr>
+    <tr><td><code>exploreUrl</code></td><td>字符串</td><td>分类列表,三种写法见 §5.2。</td></tr>
+    <tr><td><code>ruleSearch</code></td><td>对象</td><td>搜索列表规则。</td></tr>
+    <tr><td><code>ruleExplore</code></td><td>对象</td><td>发现列表规则。</td></tr>
+    <tr><td><code>ruleBookInfo</code></td><td>对象</td><td>详情规则。</td></tr>
+    <tr><td><code>ruleToc</code></td><td>对象</td><td>目录规则。</td></tr>
+    <tr><td><code>ruleContent</code></td><td>对象</td><td>正文规则。</td></tr>
+  </table>
+  <p>其余字段(<code>loginUi</code> / <code>loginCheckJs</code> / <code>coverDecodeJs</code> / <code>variable</code> / <code>exploreScreen</code> 等) 是高级能力,字段全集以 <code>src/types/bookSource.ts</code> 的 <code>BookSourceRaw</code> 为准;没有把握就别写。</p>
+  <h2>规则语法(判据)</h2>
+  <p>这一节只列写源<strong>必须</strong>掌握的;逐条出处见 <code>DEV.md</code> §5。</p>
+  <h3>模式前缀</h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td>裸规则 <code>div.item@text</code></td><td>CSS 选择器 + <code>@</code> 取值链</td></tr>
+    <tr><td><code>@CSS:div.item@text</code></td><td>同上(显式声明,不改变语义)</td></tr>
+    <tr><td><code>@@div.item@text</code></td><td>剥掉 <code>@@</code>,其余按裸规则</td></tr>
+    <tr><td><code>@XPath://div[@id="x"]/text()</code></td><td>XPath</td></tr>
+    <tr><td><code>@Json:$.data.list</code></td><td>JsonPath</td></tr>
+    <tr><td><code>$.data.list</code> / <code>$[0].name</code></td><td>JsonPath(裸写)</td></tr>
+    <tr><td><code>/html/body/div</code></td><td>XPath(裸写,以 <code>/</code> 开头)</td></tr>
+    <tr><td><code>@js:…</code> / <code>&lt;js&gt;…&lt;/js&gt;</code></td><td>JS 求值。<strong><code>@js:</code> 贪婪到串尾</strong>,一条规则只能有一个</td></tr>
+    <tr><td><code>@webjs:…</code></td><td>后台 WebView 里执行(要执行站点自己的脚本时才用)</td></tr>
+  </table>
+  <p><strong>内容本身是 JSON 时</strong>(响应体以 <code>{</code>/<code>[</code> 开头),裸规则自动按 JsonPath 求值 —— 所以 API 源直接写 <code>$.name</code> 即可,不必加 <code>@Json:</code>。</p>
+  <h3><code>@</code> 取值链(CSS 模式)</h3>
+  <p><code>A@B@C</code> = 先按 <code>A</code> 选元素,再在元素上按 <code>B</code> 继续解析,最后一段是取值器:</p>
+  <table>
+    <tr><th>取值器</th><th>结果</th></tr>
+    <tr><td><code>text</code></td><td>文本(含子节点)</td></tr>
+    <tr><td><code>ownText</code></td><td>只取元素自己的文本</td></tr>
+    <tr><td><code>textNodes</code></td><td>所有文本节点拼接</td></tr>
+    <tr><td><code>html</code></td><td>内层 HTML</td></tr>
+    <tr><td><code>all</code></td><td>整个元素的 HTML</td></tr>
+    <tr><td>其它词</td><td>当<strong>属性名</strong>取,如 <code>href</code> / <code>src</code> / <code>data-src</code></td></tr>
+  </table>
+  <h3>组合子(只在 CSS / JsonPath / XPath 内部生效)</h3>
+  <table>
+    <tr><th>组合子</th><th>语义</th></tr>
+    <tr><td><code>||</code></td><td>依次取<strong>第一个非空</strong>结果(空串不算命中)</td></tr>
+    <tr><td><code>&amp;&amp;</code></td><td>全部结果<strong>按顺序拼接</strong></td></tr>
+    <tr><td><code>%%</code></td><td><strong>按列合并</strong>(zip),逐行交错</td></tr>
+  </table>
+  <p>一条规则里只能用其中<strong>一种</strong>(按最先出现的切分)。<code>@js:</code> 段里的 <code>||</code>/<code>&amp;&amp;</code> 是 JS 原生运算符, 不是组合子。</p>
+  <h3>正则:尾部 <code>##</code></h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td><code>规则##正则##替换</code></td><td>全量替换</td></tr>
+    <tr><td><code>规则##正则#替换</code></td><td>只替换第一个匹配</td></tr>
+    <tr><td><code>规则##正则</code></td><td>删掉所有匹配(替换为空)</td></tr>
+  </table>
+  <p><code>$1</code>…<code>$12</code> 不是"正则捕获组":当上一步结果是<strong>列表</strong>时,<code>$n</code> 取列表的<strong>第 n 项</strong> (索引从 0 起),并把整条规则切成 Regex 模式。它只对列表结果有效,纯字符串上写 <code>$1</code> 会原样留在结果里。真正想用正则分组时,写成 <code>##(正则)##$1</code>(替换串里的 <code>$1</code> 才是分组)。</p>
+  <h3>变量</h3>
+  <table>
+    <tr><th>写法</th><th>语义</th></tr>
+    <tr><td><code>@get:{key}</code> / <code>@get{key}</code></td><td>取变量。取值序:chapter → book → 本次操作的变量表 → 源变量</td></tr>
+    <tr><td><code>@get:{info.name}</code></td><td>取对象子字段(前置请求 <code>put</code> 的 JSON 对象也能这样取)</td></tr>
+    <tr><td><code>@put:{"k":"规则"}</code></td><td>把若干子规则的结果存进变量表,<strong>该段不参与选择器求值</strong></td></tr>
+    <tr><td><code>{{表达式}}</code></td><td>在 JS 作用域里求值后替换;<code>null</code> 变空串</td></tr>
+  </table>
+  <p><code>@put</code> + <code>@get</code> 最典型的用法是详情页:<code>init</code> 里把目录链接存成 <code>m</code>,再让 <code>tocUrl</code> 写 <code>@get:{m}</code>,就能绕开"目录链接不在详情页的某个固定属性上"。</p>
+  <h3>列表前缀</h3>
+  <p>只对<strong>列表规则</strong>有效(<code>bookList</code> / <code>chapterList</code> / <code>ruleRss</code> 的 <code>articleList</code> 一类):</p>
+  <table>
+    <tr><th>前缀</th><th>语义</th></tr>
+    <tr><td><code>-</code></td><td>倒序输出</td></tr>
+    <tr><td><code>+</code></td><td>仅剥掉,无其它语义</td></tr>
+  </table>
+  <h3>分页与占位</h3>
+  <table>
+    <tr><th>写法</th><th>位置</th><th>语义</th></tr>
+    <tr><td><code>{{page}}</code></td><td>URL 层</td><td>页码(从 1 起),字符串替换</td></tr>
+    <tr><td><code>{{key}}</code></td><td>URL 层</td><td>关键词,<strong>自动 URL 编码</strong></td></tr>
+    <tr><td><code>&lt;1,2,3&gt;</code></td><td>URL 层</td><td>页码轮换:第 n 页取第 n 项,越界取最后一项</td></tr>
+    <tr><td><code>,{…}</code></td><td>URL 末尾</td><td>UrlOption,见下</td></tr>
+  </table>
+  <p><code>{{key}}</code> 已经编码过,<strong>不要再套 <code>encodeURIComponent</code></strong>。</p>
+  <h3>URL 选项 <code>,{…}</code></h3>
+  <p>URL 后面紧跟 <code>,{"key":"value"}</code>(逗号 + 花括号)会被解析成请求选项:</p>
+  <table>
+    <tr><th>键</th><th>语义</th></tr>
+    <tr><td><code>method</code></td><td><code>POST</code> / <code>HEAD</code>,其余当 <code>GET</code></td></tr>
+    <tr><td><code>body</code></td><td>POST 请求体。表单原文写字符串;<code>{{key}}</code> 已在 URL 层替换过</td></tr>
+    <tr><td><code>headers</code></td><td>本请求额外的头(JSON 对象或 JSON 字符串)</td></tr>
+    <tr><td><code>charset</code></td><td>请求体编码,如 <code>gbk</code></td></tr>
+    <tr><td><code>webView</code></td><td><code>true</code> = 用后台 WebView 打开(过盾/要执行站点 JS 时)</td></tr>
+    <tr><td><code>webJs</code></td><td>WebView 打开前执行的 JS</td></tr>
+    <tr><td><code>bodyJs</code></td><td>拿到响应体后的二次 JS</td></tr>
+    <tr><td><code>js</code></td><td>URL 拼好后执行的 JS,返回值当最终地址</td></tr>
+    <tr><td><code>retry</code></td><td>重试次数</td></tr>
+    <tr><td><code>type</code></td><td>非空时不出网,返回字节 hex(图片/音频源用)</td></tr>
+  </table>
+  <p>示例(POST 搜索):</p>
+  <pre><code>/search.html,{"method":"POST","body":"keyword={{key}}&amp;page={{page}}","headers":{"Referer":"https://www.example.com/"}}</code></pre>
+</usehtml></article>
+</body>
+</html>
